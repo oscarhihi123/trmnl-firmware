@@ -18,7 +18,7 @@
 #endif
 
 // Compile-time firmware version string
-#define FW_VERSION_STRING    TOSTRING(FW_MAJOR_VERSION) "." TOSTRING(FW_MINOR_VERSION) "." TOSTRING(FW_PATCH_VERSION)
+#define FW_VERSION_STRING    TOSTRING(FW_MAJOR_VERSION) "." TOSTRING(FW_MINOR_VERSION) "." TOSTRING(FW_PATCH_VERSION) "-ed2"
 
 #define LOG_MAX_NOTES_NUMBER 10
 
@@ -125,6 +125,13 @@
 #define PIN_BATTERY 3
 #endif
 
+#ifdef BOARD_SEEED_RETERMINAL_E1001
+// eDisplay: the white arrow buttons (active low, per Seeed's ESPHome docs). They wake the display and the
+// server is told which one (Update-Source: button_gpio4 / button_gpio5).
+#define E1001_ARROW_RIGHT_GPIO 4
+#define E1001_ARROW_LEFT_GPIO  5
+#endif
+
 // #define FAKE_BATTERY_VOLTAGE // Uncomment to report 4.2V instead of reading ADC
 
 #define BUTTON_HOLD_TIME                   5000
@@ -132,7 +139,11 @@
 #define BUTTON_SOFT_RESET_TIME             15000
 #define BUTTON_DOUBLE_CLICK_WINDOW         800
 
+// eDisplay: the default server can be set at build time (-D API_BASE_URL=\"https://...\"), so displays
+// shipped to families connect to it without anyone opening Advanced Settings.
+#ifndef API_BASE_URL
 #define API_BASE_URL                       "https://trmnl.app"
+#endif
 
 // Abort an image download when the stream goes this long with no data.
 #define IMAGE_STREAM_INACTIVITY_TIMEOUT_MS 30000

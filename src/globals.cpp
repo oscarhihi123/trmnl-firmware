@@ -24,6 +24,9 @@ unsigned long startup_time = 0;
 uint32_t time_since_sleep;
 float battery_voltage;
 esp_sleep_wakeup_cause_t wakeup_reason = ESP_SLEEP_WAKEUP_UNDEFINED;
+#ifdef BOARD_SEEED_RETERMINAL_E1001
+uint8_t arrow_wake_gpio = 0;
+#endif
 SPECIAL_FUNCTION special_function = SF_NONE;
 bool special_function_chosen = false;
 bool stay_awake_for_touchbar = false;

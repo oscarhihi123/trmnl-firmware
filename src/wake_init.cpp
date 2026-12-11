@@ -92,6 +92,18 @@ WakeContext readWakeContext(void) {
   bool gpio_wakeup = (wakeup_reason == ESP_SLEEP_WAKEUP_GPIO || wakeup_reason == ESP_SLEEP_WAKEUP_EXT0 ||
                       wakeup_reason == ESP_SLEEP_WAKEUP_EXT1);
   Log.info("%s [%d]: Wake reason: %d\r\n", __FILE__, __LINE__, (int)wakeup_reason);
+#ifdef BOARD_SEEED_RETERMINAL_E1001
+  // eDisplay: which white arrow button woke it (ext1). Read now: a light sleep later overwrites the wake status.
+  if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1) {
+    const uint64_t ext1_pins = esp_sleep_get_ext1_wakeup_status();
+    if (ext1_pins & (1ULL << E1001_ARROW_RIGHT_GPIO)) {
+      arrow_wake_gpio = E1001_ARROW_RIGHT_GPIO;
+    } else if (ext1_pins & (1ULL << E1001_ARROW_LEFT_GPIO)) {
+      arrow_wake_gpio = E1001_ARROW_LEFT_GPIO;
+    }
+    Log.info("%s [%d]: Arrow button wake: GPIO%d\r\n", __FILE__, __LINE__, (int)arrow_wake_gpio);
+  }
+#endif
   return WakeContext{wakeup_reason, gpio_wakeup, should_show_error_now};
 }
 
@@ -112,9 +124,20 @@ void startBoardHardware(const WakeContext &wake, uint32_t init_time) {
   bool double_click = false;
   if (wake.gpio) {
     Log_info("GPIO wakeup detected (%d)", wake.reason);
-    ButtonPressResult button = read_button_presses();
-    wait_for_serial();
-    double_click = button_wake_act(button);
+#ifdef BOARD_SEEED_RETERMINAL_E1001
+    if (arrow_wake_gpio != 0) {
+      // eDisplay: an arrow button only refreshes (the server reads which one from Update-Source): no double-click
+      // wait, settings portal or special function, which stay on the green button.
+      Log_info("Arrow button wakeup (GPIO%d)", arrow_wake_gpio);
+      buzzer().beep(100);
+      wait_for_serial();
+    } else
+#endif
+    {
+      ButtonPressResult button = read_button_presses();
+      wait_for_serial();
+      double_click = button_wake_act(button);
+    }
   } else {
     wait_for_serial();
     Log_info("Non-GPIO wakeup (%d) -> didn't read buttons", wake.reason);

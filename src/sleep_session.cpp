@@ -28,7 +28,46 @@
 #include "esp_rtc_time.h"
 #include "rtc_wake_stub_trmnl_x.h"
 #endif
+#ifdef BOARD_SEEED_RETERMINAL_E1001
+#include "driver/rtc_io.h"
+#endif
 void frameDeepSleep(uint32_t time_to_sleep);
+
+#ifdef BOARD_SEEED_RETERMINAL_E1001
+#define ARROW_RELEASE_WAIT_MS 3000
+
+// eDisplay: the two white arrow buttons (active low) also wake the display, alongside the green button's ext0
+// wakeup. The board's pull-ups are the RTC pads' own (the digital ones are separate on the ESP32-S3 and off in
+// deep sleep), so they are set here and RTC_PERIPH is kept on to hold them (ext0 already keeps it on).
+static void enableArrowButtonWakeup(void) {
+  const gpio_num_t pins[] = {(gpio_num_t)E1001_ARROW_RIGHT_GPIO, (gpio_num_t)E1001_ARROW_LEFT_GPIO};
+  for (gpio_num_t pin : pins) {
+    rtc_gpio_init(pin);
+    rtc_gpio_set_direction(pin, RTC_GPIO_MODE_INPUT_ONLY);
+    rtc_gpio_pulldown_dis(pin);
+    rtc_gpio_pullup_en(pin);
+  }
+  delay(1); // let the pull-ups settle before reading
+  // A still-held button would wake the display again right away: wait for the release, then leave out any
+  // button still held (stuck), so it can't keep waking the display.
+  const unsigned long start = millis();
+  while ((rtc_gpio_get_level(pins[0]) == 0 || rtc_gpio_get_level(pins[1]) == 0) &&
+         millis() - start < ARROW_RELEASE_WAIT_MS) {
+    delay(10);
+  }
+  uint64_t mask = 0;
+  for (gpio_num_t pin : pins) {
+    if (rtc_gpio_get_level(pin) == 0) {
+      Log.warning("%s [%d]: arrow button GPIO%d held, not waking on it\r\n", __FILE__, __LINE__, (int)pin);
+    } else {
+      mask |= 1ULL << pin;
+    }
+  }
+  if (mask == 0) return;
+  esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
+  esp_sleep_enable_ext1_wakeup(mask, ESP_EXT1_WAKEUP_ANY_LOW);
+}
+#endif // BOARD_SEEED_RETERMINAL_E1001
 
 #define AWAKE_TIME_LIMIT_MS (20 * 60 * 1000) // longer than the 15 minute Wi-Fi portal
 
@@ -128,6 +167,9 @@ static void enterSleep(bool keep_timer) {
 #else
 #error "Unsupported ESP32 target for GPIO wakeup configuration"
 #endif
+#ifdef BOARD_SEEED_RETERMINAL_E1001
+  enableArrowButtonWakeup();
+#endif
 #if defined(BOARD_XTEINK_X4) || defined(BOARD_XTEINK_X3)
 // The Xteink X4 has a high current draw in deep sleep (3-4mA), so allow the user to select
 // if they want to completely shut down the power and only update with a physical button press
@@ -195,6 +237,9 @@ void goToSleepButtonOnly(void) {
 #endif
 #else
 #error "Unsupported ESP32 target for GPIO wakeup configuration"
+#endif
+#ifdef BOARD_SEEED_RETERMINAL_E1001
+  enableArrowButtonWakeup();
 #endif
 #ifdef BOARD_XTEINK_X4
   gpio_hold_en(GPIO_NUM_13);

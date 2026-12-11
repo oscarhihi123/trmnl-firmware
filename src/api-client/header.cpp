@@ -46,6 +46,10 @@ ApiDisplayInputs createApiHeaders() {
   } else {
     inputs.updateSource = "unknown";
   }
+#ifdef BOARD_SEEED_RETERMINAL_E1001
+  // eDisplay: a white arrow button woke the display; tell the server which one
+  if (arrow_wake_gpio != 0) inputs.updateSource = "button_gpio" + String(arrow_wake_gpio);
+#endif
 
   if (preferences.isKey(PREFERENCES_API_KEY)) {
     inputs.apiKey = preferences.getString(PREFERENCES_API_KEY, PREFERENCES_API_KEY_DEFAULT);

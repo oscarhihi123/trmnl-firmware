@@ -43,6 +43,9 @@ extern unsigned long startup_time; // millis() at boot, for the wake time statis
 extern uint32_t time_since_sleep;
 extern float battery_voltage; // read at wake, before the display and WiFi draw current
 extern esp_sleep_wakeup_cause_t wakeup_reason;
+#ifdef BOARD_SEEED_RETERMINAL_E1001
+extern uint8_t arrow_wake_gpio; // eDisplay: GPIO of the white arrow button that woke the display, 0 if none
+#endif
 extern SPECIAL_FUNCTION special_function;
 extern bool special_function_chosen; // picked on the device (TRMNL X touch menu), not the saved one
 extern bool stay_awake_for_touchbar; // TRMNL X: stay awake and online after the screen for more touch bar taps
